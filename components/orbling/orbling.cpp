@@ -3,6 +3,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#include "esphome/core/version.h"
 
 #include <cstring>
 
@@ -122,9 +123,16 @@ void Orbling::push_changed_bands_() {
       changed = this->full_push_ || memcmp(cur + b * band_px, prev + b * band_px, band_px * 2) != 0;
     if (changed && run_start < 0) run_start = b;
     if (!changed && run_start >= 0) {
+      // ESPHome 2026.11 dropped the colour order from draw_pixels_at(). The old form still compiles but falls
+      // back to per-pixel writes (on mipi_dsi they wait for update() and never reach the panel).
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+      this->display_->draw_pixels_at(0, run_start * BAND, petcore::SCREEN, (b - run_start) * BAND,
+                                     (const uint8_t *) (cur + run_start * band_px), display::COLOR_BITNESS_565, true, 0, 0, 0);
+#else
       this->display_->draw_pixels_at(0, run_start * BAND, petcore::SCREEN, (b - run_start) * BAND,
                                      (const uint8_t *) (cur + run_start * band_px), display::COLOR_ORDER_RGB,
                                      display::COLOR_BITNESS_565, true, 0, 0, 0);
+#endif
       run_start = -1;
     }
   }
